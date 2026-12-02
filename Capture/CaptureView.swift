@@ -331,6 +331,20 @@ private struct CaptureCard: View {
     }
 }
 
+struct RecordingPrivacyDot: View {
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(.black.opacity(0.45))
+                .frame(width: 10, height: 10)
+            Circle()
+                .fill(.green)
+                .frame(width: 6, height: 6)
+                .shadow(color: .green.opacity(0.9), radius: 3)
+        }
+    }
+}
+
 struct RecordingLiveActivity: View {
     let label: String
     let elapsed: String

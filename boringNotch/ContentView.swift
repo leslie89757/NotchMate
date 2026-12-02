@@ -244,6 +244,18 @@ struct ContentView: View {
                         .frame(width: computedChinWidth, height: vm.chinHeight)
                 }
             }
+
+            if vm.notchState == .closed
+                && (captureManager.isRecording || captureManager.isAudioRecording) {
+                RecordingPrivacyDot()
+                    .offset(
+                        x: -(vm.closedNotchSize.width / 2) - 4,
+                        y: max(0, (vm.effectiveClosedNotchHeight - 7) / 2)
+                    )
+                    .zIndex(3)
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
+            }
         }
         .padding(.bottom, 8)
         .frame(maxWidth: windowSize.width, maxHeight: windowSize.height, alignment: .top)
