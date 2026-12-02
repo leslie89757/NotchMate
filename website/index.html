@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NotchMate — 你的刘海，替你盯住 AI</title>
+<meta name="description" content="NotchMate 把 Claude Code 与 Codex 的实时进度、任务清单和权限审批，直接放进 MacBook 刘海。媒体、日历、文件暂存，也都在这里。">
+<style>
+  :root {
+    --bg: #060709;
+    --bg-2: #0b0d11;
+    --panel: #101318;
+    --panel-2: #0d1014;
+    --line: rgba(255, 255, 255, 0.08);
+    --line-2: rgba(255, 255, 255, 0.14);
+    --text: #f1f3f7;
+    --muted: #9aa1ac;
+    --dim: #6c737e;
+    --accent: #ff7a45;
+    --accent-2: #ffb087;
+    --accent-soft: rgba(255, 122, 69, 0.12);
+    --blue: #6ea8ff;
+    --green: #35d694;
+    --yellow: #f4c75b;
+    --max: 1160px;
+    --radius: 22px;
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background:
+      radial-gradient(1100px 640px at 50% -8%, rgba(255, 122, 69, 0.16), transparent 62%),
+      radial-gradient(900px 600px at 100% 12%, rgba(110, 168, 255, 0.07), transparent 60%),
+      var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    line-height: 1.6;
+    overflow-x: hidden;
+  }
+
+  a { color: inherit; text-decoration: none; }
+  img { display: block; max-width: 100%; height: auto; }
+  ::selection { background: rgba(255, 122, 69, 0.35); }
+
+  .wrap { width: min(var(--max), calc(100% - 48px)); margin: 0 auto; }
+
+  /* ---------- nav ---------- */
+  .nav {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    backdrop-filter: blur(22px) saturate(1.4);
+    -webkit-backdrop-filter: blur(22px) saturate(1.4);
+    background: rgba(6, 7, 9, 0.68);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  }
+  .nav-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 66px;
+    gap: 24px;
+  }
+  .brand { display: flex; align-items: center; gap: 11px; font-weight: 700; letter-spacing: -0.02em; }
+  .brand-mark {
+    width: 34px; height: 21px; border-radius: 0 0 10px 10px;
+    background: #000; border: 1px solid rgba(255,255,255,.16); border-top: 0;
+    display: grid; place-items: center;
+    box-shadow: 0 6px 16px rgba(0,0,0,.5);
+  }
+  .brand-mark i {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #ffd6c2, var(--accent) 70%);
+    box-shadow: 0 0 10px rgba(255,122,69,.9);
+  }
+  .nav-links { display: flex; align-items: center; gap: 26px; color: var(--muted); font-size: 13.5px; }
+  .nav-links a { transition: color .18s ease; }
+  .nav-links a:hover { color: var(--text); }
+  .nav-cta {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 9px 16px; border-radius: 11px;
+    background: linear-gradient(180deg, #ff8f5f, #f26a35);
+    color: #1a0c05; font-size: 13px; font-weight: 700;
+    box-shadow: 0 8px 24px rgba(255, 122, 69, .28), inset 0 1px 0 rgba(255,255,255,.3);
+    transition: transform .18s ease, box-shadow .18s ease;
+  }
+  .nav-cta:hover { transform: translateY(-1px); box-shadow: 0 12px 30px rgba(255,122,69,.36); }
+
+  /* ---------- hero ---------- */
+  .hero { padding: 92px 0 54px; text-align: center; position: relative; }
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 9px;
+    padding: 7px 12px; border: 1px solid var(--line); border-radius: 999px;
+    background: rgba(255,255,255,.03);
+    color: #c5cad3; font-size: 11.5px; font-weight: 650; letter-spacing: .13em; text-transform: uppercase;
+  }
+  .eyebrow .pulse { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 14px rgba(255,122,69,.9); }
+  h1 {
+    margin: 26px auto 0; max-width: 980px;
+    font-size: clamp(48px, 8.4vw, 92px);
+    line-height: .98; letter-spacing: -0.055em; font-weight: 760;
+  }
+  h1 .accent {
+    background: linear-gradient(100deg, #ffb98e 0%, #ff7a45 46%, #ff5c2b 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .hero-sub {
+    margin: 24px auto 0; max-width: 720px;
+    color: #b3b9c4; font-size: clamp(16px, 1.55vw, 19px); line-height: 1.65;
+  }
+  .hero-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+    height: 50px; padding: 0 24px; border-radius: 13px;
+    font-size: 14.5px; font-weight: 700; letter-spacing: -0.01em;
+    transition: transform .18s ease, box-shadow .18s ease, background .18s ease;
+  }
+  .btn-primary {
+    background: linear-gradient(180deg, #ff9a6b, #f26a35);
+    color: #1b0d06;
+    box-shadow: 0 18px 48px rgba(255, 122, 69, .30), inset 0 1px 0 rgba(255,255,255,.35);
+  }
+  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 24px 58px rgba(255,122,69,.4); }
+  .btn-ghost {
+    background: rgba(255,255,255,.045); color: #e6e9ef;
+    border: 1px solid var(--line-2);
+  }
+  .btn-ghost:hover { background: rgba(255,255,255,.08); transform: translateY(-2px); }
+  .hero-meta { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px 18px; margin-top: 22px; color: var(--dim); font-size: 12.5px; }
+  .hero-meta span { display: inline-flex; align-items: center; gap: 7px; }
+  .hero-meta i { width: 5px; height: 5px; border-radius: 50%; background: #4a505a; display: inline-block; }
+
+  .hero-stage { position: relative; margin-top: 58px; }
+  .hero-stage::before {
+    content: ""; position: absolute; inset: -18% 8% 8%; z-index: 0;
+    background: radial-gradient(closest-side, rgba(255,122,69,.22), transparent 72%);
+    filter: blur(40px); pointer-events: none;
+  }
+  .product-frame {
+    position: relative; z-index: 1;
+    padding: 14px; border-radius: 26px;
+    border: 1px solid rgba(255,255,255,.1);
+    background: linear-gradient(180deg, #171a20, #090b0e 70%);
+    box-shadow: 0 50px 120px rgba(0,0,0,.62), inset 0 1px 0 rgba(255,255,255,.06);
+  }
+  .frame-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 4px 11px; color: #767d89; font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase;
+  }
+  .frame-bar .lights { display: inline-flex; gap: 5px; }
+  .frame-bar .lights i { width: 6px; height: 6px; border-radius: 50%; background: #30353d; }
+  .product-frame img {
+    width: 100%; border-radius: 15px;
+    border: 1px solid rgba(255,255,255,.07);
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 2.2%, #000 97.8%, transparent 100%);
+    mask-image: linear-gradient(to right, transparent 0, #000 2.2%, #000 97.8%, transparent 100%);
+  }
+  .float {
+    position: absolute; z-index: 2; display: flex; align-items: center; gap: 9px;
+    padding: 10px 13px; border-radius: 12px;
+    background: rgba(13, 15, 19, .9); border: 1px solid rgba(255,255,255,.12);
+    box-shadow: 0 20px 50px rgba(0,0,0,.5); backdrop-filter: blur(14px);
+    font-size: 11.5px; color: #c9ced7; white-space: nowrap;
+  }
+  .float b { color: #fff; font-weight: 650; }
+  .float .dot { width: 7px; height: 7px; border-radius: 50%; }
+  .float.f1 { left: 3.5%; top: 42%; transform: rotate(-2deg); }
+  .float.f2 { right: 3%; top: 23%; transform: rotate(2deg); }
+  .float.f3 { right: 8%; bottom: 13%; transform: rotate(-1.5deg); }
+  .f1 .dot { background: var(--green); box-shadow: 0 0 12px rgba(53,214,148,.8); }
+  .f2 .dot { background: var(--accent); box-shadow: 0 0 12px rgba(255,122,69,.8); }
+  .f3 .dot { background: #8b929d; }
+
+  .logo-strip { margin-top: 40px; padding-top: 26px; border-top: 1px solid rgba(255,255,255,.06); text-align: center; }
+  .logo-strip p { margin: 0 0 16px; color: #626a75; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; }
+  .logo-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 28px; color: #9aa1ac; font-size: 13.5px; font-weight: 600; }
+  .logo-row span { opacity: .82; }
+
+  /* ---------- generic section ---------- */
+  section { position: relative; }
+  .section { padding: 104px 0; }
+  .section.tight { padding: 76px 0; }
+  .kicker { color: var(--accent); font-size: 11px; font-weight: 750; letter-spacing: .18em; text-transform: uppercase; }
+  h2 {
+    margin: 14px 0 0; font-size: clamp(32px, 4.4vw, 52px);
+    line-height: 1.06; letter-spacing: -0.04em; font-weight: 730;
+  }
+  .lead { margin: 18px 0 0; max-width: 700px; color: #aeb5bf; font-size: 16.5px; line-height: 1.7; }
+  .center { text-align: center; }
+  .center .lead { margin-left: auto; margin-right: auto; }
+
+  /* ---------- pain ---------- */
+  .pain-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 14px; margin-top: 44px; }
+  .pain {
+    padding: 26px 24px; border: 1px solid var(--line); border-radius: var(--radius);
+    background: linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.012));
+  }
+  .pain .num { color: rgba(255,122,69,.7); font-size: 11px; font-weight: 750; letter-spacing: .16em; }
+  .pain h3 { margin: 14px 0 8px; font-size: 18px; font-weight: 680; letter-spacing: -0.02em; }
+  .pain p { margin: 0; color: var(--muted); font-size: 13.5px; line-height: 1.7; }
+
+  /* ---------- feature split ---------- */
+  .feature {
+    display: grid; grid-template-columns: .95fr 1.05fr; gap: 44px; align-items: center;
+    padding: 54px 0;
+  }
+  .feature.reverse { grid-template-columns: 1.05fr .95fr; }
+  .feature.reverse .feature-copy { order: 2; }
+  .feature.reverse .feature-media { order: 1; }
+  .feature-copy h2 { font-size: clamp(28px, 3.3vw, 42px); }
+  .feature-copy p { margin: 16px 0 0; color: #aab1bb; font-size: 15.5px; line-height: 1.75; }
+  .ticks { margin: 22px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+  .ticks li { position: relative; padding-left: 25px; color: #cbd0d8; font-size: 14px; }
+  .ticks li::before {
+    content: ""; position: absolute; left: 0; top: 6px;
+    width: 13px; height: 13px; border-radius: 50%;
+    background: var(--accent-soft); border: 1px solid rgba(255,122,69,.4);
+  }
+  .ticks li::after {
+    content: ""; position: absolute; left: 4.5px; top: 9.5px;
+    width: 4px; height: 4px; border-radius: 50%; background: var(--accent);
+  }
+  .feature-media {
+    position: relative; padding: 13px; border-radius: 24px;
+    border: 1px solid var(--line); background: linear-gradient(180deg,#15181e,#090b0e);
+    box-shadow: 0 34px 80px rgba(0,0,0,.48);
+  }
+  .feature-media img {
+    width: 100%; border-radius: 14px; border: 1px solid rgba(255,255,255,.07);
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 2%, #000 98%, transparent 100%);
+    mask-image: linear-gradient(to right, transparent 0, #000 2%, #000 98%, transparent 100%);
+  }
+  .notch-strip {
+    padding: 34px 26px; display: grid; place-items: center;
+    background:
+      radial-gradient(420px 120px at 50% 0%, rgba(255,122,69,.14), transparent 70%),
+      linear-gradient(180deg,#14171c,#090a0d);
+  }
+  .notch-strip img {
+    width: min(100%, 720px); border: 0; border-radius: 0;
+    -webkit-mask-image: none; mask-image: none;
+    filter: drop-shadow(0 18px 30px rgba(0,0,0,.55));
+  }
+
+  /* ---------- cards grid ---------- */
+  .cards { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 14px; margin-top: 48px; }
+  .card {
+    padding: 24px 22px; border: 1px solid var(--line); border-radius: var(--radius);
+    background: linear-gradient(180deg, rgba(255,255,255,.042), rgba(255,255,255,.012));
+    transition: transform .2s ease, border-color .2s ease;
+  }
+  .card:hover { transform: translateY(-3px); border-color: var(--line-2); }
+  .card .tag { color: var(--accent); font-size: 10px; font-weight: 750; letter-spacing: .15em; text-transform: uppercase; }
+  .card h3 { margin: 12px 0 7px; font-size: 16.5px; font-weight: 670; letter-spacing: -0.015em; }
+  .card p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.7; }
+
+  /* ---------- how ---------- */
+  .flow { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 12px; margin-top: 46px; }
+  .step {
+    position: relative; padding: 22px 20px; border: 1px solid var(--line); border-radius: 17px;
+    background: rgba(255,255,255,.025);
+  }
+  .step .n {
+    width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--accent-soft); border: 1px solid rgba(255,122,69,.36);
+    color: #ffc7a9; font-size: 11px; font-weight: 750; margin-bottom: 13px;
+  }
+  .step h3 { margin: 0 0 6px; font-size: 14.5px; font-weight: 660; }
+  .step p { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.65; }
+  .privacy-note {
+    margin-top: 18px; padding: 14px 18px; border-radius: 13px;
+    border: 1px solid rgba(53,214,148,.18); background: rgba(53,214,148,.06);
+    color: #b8d9ca; font-size: 13px;
+  }
+
+  /* ---------- comparison ---------- */
+  .table-wrap { margin-top: 44px; overflow-x: auto; border: 1px solid var(--line); border-radius: 20px; background: var(--panel-2); }
+  table { width: 100%; border-collapse: collapse; min-width: 680px; }
+  th, td { padding: 16px 20px; text-align: left; border-bottom: 1px solid rgba(255,255,255,.055); font-size: 13.5px; }
+  th { color: #858c97; font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+  th:first-child, td:first-child { color: #d8dce3; font-weight: 560; }
+  td { color: var(--muted); }
+  tr:last-child td { border-bottom: 0; }
+  td.hl { color: #ffd0b8; background: rgba(255,122,69,.055); font-weight: 600; }
+  th.hl { color: var(--accent); background: rgba(255,122,69,.06); }
+  .yes { color: var(--green); font-weight: 700; }
+  .no { color: #565c66; }
+  .part { color: var(--yellow); }
+
+  /* ---------- pricing ---------- */
+  .pricing { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 14px; margin-top: 46px; align-items: stretch; }
+  .price {
+    display: flex; flex-direction: column; padding: 28px 25px 24px;
+    border: 1px solid var(--line); border-radius: 22px;
+    background: linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.012));
+  }
+  .price.featured {
+    border-color: rgba(255,122,69,.45);
+    background: linear-gradient(180deg, rgba(255,122,69,.12), rgba(255,255,255,.015));
+    box-shadow: 0 30px 80px rgba(255,90,35,.12), inset 0 1px 0 rgba(255,255,255,.07);
+    position: relative;
+  }
+  .price.featured::before {
+    content: "最受欢迎"; position: absolute; top: -11px; left: 24px;
+    padding: 4px 9px; border-radius: 999px; background: linear-gradient(180deg,#ff9a6b,#f26a35);
+    color: #1b0d06; font-size: 10px; font-weight: 800; letter-spacing: .08em;
+  }
+  .price .name { color: #c6cbd4; font-size: 13px; font-weight: 700; letter-spacing: .04em; }
+  .price .amount { margin-top: 12px; font-size: 40px; font-weight: 760; letter-spacing: -0.05em; }
+  .price .amount small { font-size: 13px; font-weight: 500; color: var(--dim); letter-spacing: 0; margin-left: 5px; }
+  .price .desc { margin: 8px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.6; min-height: 40px; }
+  .price ul { margin: 20px 0 24px; padding: 0; list-style: none; display: grid; gap: 9px; }
+  .price li { position: relative; padding-left: 19px; color: #c2c8d1; font-size: 12.5px; }
+  .price li::before { content: ""; position: absolute; left: 0; top: 7px; width: 7px; height: 7px; border-radius: 50%; background: rgba(255,122,69,.65); }
+  .price .btn { width: 100%; margin-top: auto; height: 44px; font-size: 13px; }
+  .price-note { margin-top: 18px; color: var(--dim); font-size: 12px; text-align: center; }
+
+  /* ---------- faq ---------- */
+  .faq { margin-top: 42px; border-top: 1px solid var(--line); }
+  details { border-bottom: 1px solid var(--line); }
+  summary {
+    list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 20px;
+    padding: 20px 2px; color: #dde1e7; font-size: 15px; font-weight: 580;
+  }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: "+"; color: var(--dim); font-size: 18px; font-weight: 300; transition: transform .2s ease; }
+  details[open] summary::after { transform: rotate(45deg); }
+  details p { margin: 0 0 20px; max-width: 760px; color: var(--muted); font-size: 13.5px; line-height: 1.75; }
+
+  /* ---------- final cta ---------- */
+  .cta-band {
+    margin-top: 20px; padding: 76px 28px; text-align: center;
+    border: 1px solid rgba(255,122,69,.24); border-radius: 30px;
+    background:
+      radial-gradient(600px 260px at 50% 0%, rgba(255,122,69,.18), transparent 70%),
+      linear-gradient(180deg, #14161b, #0a0c0f);
+    box-shadow: 0 40px 100px rgba(0,0,0,.42);
+  }
+  .cta-band h2 { font-size: clamp(34px, 4.6vw, 54px); }
+  .cta-band p { margin: 14px auto 0; max-width: 560px; color: #aab1bb; font-size: 15px; }
+  .cta-band .hero-actions { margin-top: 28px; }
+
+  /* ---------- footer ---------- */
+  footer { padding: 52px 0 40px; border-top: 1px solid var(--line); margin-top: 84px; color: var(--dim); font-size: 12px; }
+  .foot-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 24px; }
+  .foot-brand { display: flex; align-items: center; gap: 10px; color: #c3c8d0; font-weight: 650; }
+  .foot-links { display: flex; flex-wrap: wrap; gap: 20px; }
+  .foot-links a { color: #8b929d; }
+  .foot-links a:hover { color: var(--text); }
+  .foot-note { margin-top: 26px; display: grid; gap: 7px; color: #5f6671; line-height: 1.7; }
+
+  /* ---------- reveal ---------- */
+  .reveal { opacity: 0; transform: translateY(22px); transition: opacity .7s cubic-bezier(.2,.7,.2,1), transform .7s cubic-bezier(.2,.7,.2,1); }
+  .reveal.in { opacity: 1; transform: none; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .reveal { opacity: 1; transform: none; transition: none; }
+    html { scroll-behavior: auto; }
+  }
+
+  @media (max-width: 960px) {
+    .feature, .feature.reverse { grid-template-columns: 1fr; gap: 26px; }
+    .feature.reverse .feature-copy { order: 1; }
+    .feature.reverse .feature-media { order: 2; }
+    .cards, .pain-grid, .pricing { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    .flow { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    .float.f1, .float.f3 { display: none; }
+  }
+  @media (max-width: 700px) {
+    .nav-links { display: none; }
+    .hero { padding-top: 64px; }
+    .section { padding: 72px 0; }
+    .cards, .pain-grid, .pricing { grid-template-columns: 1fr; }
+    .flow { grid-template-columns: 1fr; }
+    .float { display: none; }
+    .foot-top { flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="wrap nav-inner">
+    <a class="brand" href="#top" aria-label="NotchMate">
+      <span class="brand-mark"><i></i></span>
+      <span>NotchMate</span>
+    </a>
+    <div class="nav-links">
+      <a href="#pain">为什么</a>
+      <a href="#features">功能</a>
+      <a href="#how">工作方式</a>
+      <a href="#pricing">定价</a>
+      <a href="#faq">FAQ</a>
+    </div>
+    <a class="nav-cta" href="downloads/NotchMate-0.1.3-arm64.dmg" download>下载 macOS 版</a>
+  </div>
+</nav>
+
+<main id="top">
+
+  <!-- hero -->
+  <header class="hero">
+    <div class="wrap">
+      <div class="eyebrow"><span class="pulse"></span> NotchMate for MacBook · v0.1.3</div>
+      <h1>你的刘海，<br><span class="accent">替你盯住 AI。</span></h1>
+      <p class="hero-sub">Claude Code 与 Codex 的实时进度、任务清单和权限审批，直接出现在 MacBook 刘海。媒体、日历、文件暂存，也都在这里。</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="downloads/NotchMate-0.1.3-arm64.dmg" download>免费下载 macOS 版</a>
+        <a class="btn btn-ghost" href="#features">查看功能</a>
+      </div>
+      <div class="hero-meta">
+        <span>Developer ID 签名</span><i></i>
+        <span>Apple 公证</span><i></i>
+        <span>Apple Silicon</span><i></i>
+        <span>macOS 14+</span><i></i>
+        <span>本地优先</span>
+      </div>
+
+      <div class="hero-stage">
+        <div class="product-frame">
+          <div class="frame-bar">
+            <span class="lights"><i></i><i></i><i></i></span>
+            <span>MacBook Pro · Notch</span>
+            <span>Agents</span>
+          </div>
+          <img src="assets/agents-2x.png?v=2" width="1220" height="390" alt="NotchMate Agents 面板：Claude Code 会话、任务进度与权限审批" fetchpriority="high">
+        </div>
+      </div>
+
+      <div class="logo-strip">
+        <p>为这些工作流而设计</p>
+        <div class="logo-row">
+          <span>Claude Code</span><span>Codex</span><span>iTerm2</span><span>Ghostty</span><span>Warp</span><span>Terminal</span><span>tmux</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- pain -->
+  <section class="section" id="pain">
+    <div class="wrap">
+      <div class="center reveal">
+        <div class="kicker">The cost of context switching</div>
+        <h2>你的一天，被切成了很多段。</h2>
+        <p class="lead">AI 在后台干活，你却要反复切回终端：看进度、点 Allow、确认它有没有卡住。真正昂贵的不是等待，是每一次被打断。</p>
+      </div>
+      <div class="pain-grid">
+        <article class="pain reveal">
+          <div class="num">01</div>
+          <h3>切回终端</h3>
+          <p>为了看一眼进展，离开正在写的代码。回来时，思路已经断在半路。</p>
+        </article>
+        <article class="pain reveal">
+          <div class="num">02</div>
+          <h3>审批打断</h3>
+          <p>权限请求堆在终端里。你晚点一次，agent 就停在那里等你。</p>
+        </article>
+        <article class="pain reveal">
+          <div class="num">03</div>
+          <h3>多项目失焦</h3>
+          <p>三个会话同时跑。谁在等你、谁完成了、谁卡住了，全靠记忆。</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- features -->
+  <section class="section tight" id="features">
+    <div class="wrap">
+
+      <div class="feature reveal">
+        <div class="feature-copy">
+          <div class="kicker">Glanceable progress</div>
+          <h2>不用打开任何窗口，<br>就知道它在干什么。</h2>
+          <p>刘海收起时只占一行：agent 图标、项目名、当前动作。有任务清单时，直接显示 <b>2/5 · 当前任务</b>。抬头一秒，足够。</p>
+          <ul class="ticks">
+            <li>Claude Code 的任务清单实时同步为进度</li>
+            <li>项目名与当前工具一眼可见</li>
+            <li>多个会话时，优先显示带任务进度的那个</li>
+          </ul>
+        </div>
+        <div class="feature-media notch-strip">
+          <img src="assets/closed-2x.png?v=2" width="860" height="76" alt="刘海收起状态显示 moonbase2030 项目 2/5 进度" loading="lazy">
+        </div>
+      </div>
+
+      <div class="feature reverse reveal">
+        <div class="feature-copy">
+          <div class="kicker">Approve in place</div>
+          <h2>审批，不打断心流。</h2>
+          <p>权限请求、命令预览、Allow / Deny / Always，全部出现在刘海的卡片里。点完继续写，键盘焦点回到你刚才的地方。</p>
+          <ul class="ticks">
+            <li>支持 Allow Once、Deny、Always 与权限模式切换</li>
+            <li>显示命令或文件变更，先看再批</li>
+            <li>需要你时自动展开，并播放轻提示音</li>
+            <li>一键跳回 iTerm2 / Ghostty / Warp / tmux</li>
+          </ul>
+        </div>
+        <div class="feature-media">
+          <img src="assets/agents-2x.png?v=2" width="1220" height="390" alt="Agents 面板中的权限审批卡片" loading="lazy">
+        </div>
+      </div>
+
+      <div class="feature reveal">
+        <div class="feature-copy">
+          <div class="kicker">More than agents</div>
+          <h2>没有 agent 时，<br>它也是好用的刘海。</h2>
+          <p>媒体控制、日历、文件暂存、系统 HUD、电池状态，Boring Notch 的能力全部保留。一个应用，不用在两个刘海挂件之间做选择。</p>
+          <ul class="ticks">
+            <li>Apple Music / Spotify 播放控制</li>
+            <li>月历、今日日程与提醒事项</li>
+            <li>拖文件进刘海，稍后取用或分享</li>
+            <li>音量、亮度、键盘背光 HUD</li>
+          </ul>
+        </div>
+        <div class="feature-media">
+          <img src="assets/home-2x.png?v=2" width="1220" height="390" alt="Home 标签中的媒体控制与日历" loading="lazy">
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- cards -->
+  <section class="section tight">
+    <div class="wrap">
+      <div class="center reveal">
+        <div class="kicker">Everything in the notch</div>
+        <h2>该在视野边缘的，都放回视野边缘。</h2>
+      </div>
+      <div class="cards">
+        <article class="card reveal"><div class="tag">Agent</div><h3>实时会话</h3><p>每个 Claude Code / Codex 会话一张卡：项目、当前工具、最新动作与状态。</p></article>
+        <article class="card reveal"><div class="tag">Agent</div><h3>任务清单</h3><p>TodoWrite、TaskCreate、TaskUpdate 自动变成进度条和当前任务。</p></article>
+        <article class="card reveal"><div class="tag">Agent</div><h3>完成提醒</h3><p>任务结束时播放轻提示音；需要你时，刘海自动展开。</p></article>
+        <article class="card reveal"><div class="tag">Media</div><h3>媒体控制</h3><p>封面、标题、进度与播放控制，支持 Apple Music 与 Spotify。</p></article>
+        <article class="card reveal"><div class="tag">Media</div><h3>日历与 Shelf</h3><p>月历、今日日程、提醒事项，以及拖放式文件暂存。</p></article>
+        <article class="card reveal"><div class="tag">System</div><h3>HUD 与电池</h3><p>音量、亮度、键盘背光、电池与充电状态，统一成刘海面板。</p></article>
+      </div>
+    </div>
+  </section>
+
+  <!-- how -->
+  <section class="section" id="how">
+    <div class="wrap">
+      <div class="center reveal">
+        <div class="kicker">Local by design</div>
+        <h2>事件只走本机，<br>代码不离开你的 Mac。</h2>
+        <p class="lead">NotchMate 使用 Claude Code / Codex 官方 hooks，把事件交给本地 bridge，再通过 Unix socket 更新刘海。没有账号，没有云端中转。</p>
+      </div>
+      <div class="flow">
+        <div class="step reveal"><div class="n">1</div><h3>Agent 触发 hook</h3><p>SessionStart、PreToolUse、PermissionRequest、Stop 等事件。</p></div>
+        <div class="step reveal"><div class="n">2</div><h3>本地 helper</h3><p>轻量进程读取事件，交给 bridge。</p></div>
+        <div class="step reveal"><div class="n">3</div><h3>Unix socket</h3><p>只在本机传递，不经过网络。</p></div>
+        <div class="step reveal"><div class="n">4</div><h3>刘海更新</h3><p>进度、审批、完成提醒实时刷新；你的决定原路返回 CLI。</p></div>
+      </div>
+      <div class="privacy-note reveal">隐私说明：NotchMate 不上传会话内容。唯一的网络请求是更新检查；签名版安装包由 Apple 公证。</div>
+    </div>
+  </section>
+
+  <!-- comparison -->
+  <section class="section tight">
+    <div class="wrap">
+      <div class="center reveal">
+        <div class="kicker">Why one app</div>
+        <h2>一个刘海，胜过两个抢地盘的挂件。</h2>
+      </div>
+      <div class="table-wrap reveal">
+        <table>
+          <thead>
+            <tr>
+              <th>能力</th>
+              <th>原生刘海</th>
+              <th>两个独立应用</th>
+              <th class="hl">NotchMate</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>媒体控制、日历、Shelf</td><td class="no">—</td><td class="part">有（Boring Notch）</td><td class="hl yes">有</td></tr>
+            <tr><td>AI 会话与任务进度</td><td class="no">—</td><td class="part">有（Open Island）</td><td class="hl yes">有</td></tr>
+            <tr><td>刘海里的权限审批</td><td class="no">—</td><td class="part">部分</td><td class="hl yes">有</td></tr>
+            <tr><td>单一刘海窗口</td><td class="no">—</td><td class="part">两个窗口抢占</td><td class="hl yes">一个</td></tr>
+            <tr><td>统一设置与 hooks</td><td class="no">—</td><td class="part">两套配置</td><td class="hl yes">一套</td></tr>
+            <tr><td>本地优先、不上传会话</td><td class="no">—</td><td class="part">取决于实现</td><td class="hl yes">是</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- pricing -->
+  <section class="section" id="pricing">
+    <div class="wrap">
+      <div class="center reveal">
+        <div class="kicker">Pricing</div>
+        <h2>先免费用起来，<br>再决定要不要 Pro。</h2>
+        <p class="lead">社区版包含全部功能，源码可改。Pro 提供签名公证安装包、自动更新和优先支持。</p>
+      </div>
+      <div class="pricing">
+        <article class="price reveal">
+          <div class="name">Community</div>
+          <div class="amount">¥0<small>永久</small></div>
+          <p class="desc">适合开发者与愿意自己动手的用户。</p>
+          <ul>
+            <li>全部功能</li>
+            <li>源码可构建、可修改</li>
+            <li>手动下载更新</li>
+            <li>社区支持</li>
+          </ul>
+          <a class="btn btn-ghost" href="downloads/NotchMate-0.1.3-arm64.dmg" download>免费下载</a>
+        </article>
+        <article class="price featured reveal">
+          <div class="name">Pro · Early Access</div>
+          <div class="amount">¥79<small>早鸟价 / 原价 ¥129</small></div>
+          <p class="desc">适合每天与 AI 一起工作的独立开发者。</p>
+          <ul>
+            <li>Developer ID 签名 + Apple 公证</li>
+            <li>自动更新</li>
+            <li>优先支持</li>
+            <li>1 台 Mac 授权</li>
+            <li>14 天无理由退款</li>
+          </ul>
+          <a class="btn btn-primary" href="downloads/NotchMate-0.1.3-arm64.dmg" download>获取 Pro 安装包</a>
+        </article>
+        <article class="price reveal">
+          <div class="name">Team</div>
+          <div class="amount">¥299<small>5 台设备</small></div>
+          <p class="desc">适合一起使用 Claude Code 的小团队。</p>
+          <ul>
+            <li>5 台 Mac 授权</li>
+            <li>统一配置与 hooks 管理</li>
+            <li>采购与发票支持</li>
+            <li>优先支持</li>
+          </ul>
+          <a class="btn btn-ghost" href="#faq">即将开放</a>
+        </article>
+      </div>
+      <p class="price-note">Early Access 价格为发布前示意，正式定价与授权方式以购买页为准。</p>
+    </div>
+  </section>
+
+  <!-- faq -->
+  <section class="section tight" id="faq">
+    <div class="wrap">
+      <div class="center reveal">
+        <div class="kicker">Questions</div>
+        <h2>常见问题</h2>
+      </div>
+      <div class="faq reveal">
+        <details>
+          <summary>支持哪些 AI agent？</summary>
+          <p>当前版本支持 Claude Code 与 Codex。会话、任务进度、权限审批和跳回终端都围绕这两者设计；更多 agent 在计划中。</p>
+        </details>
+        <details>
+          <summary>会上传我的代码或对话吗？</summary>
+          <p>不会。事件通过 Claude Code / Codex 的官方 hooks 交给本地 bridge，再经 Unix socket 更新刘海，不经过云端。唯一的网络请求是更新检查。</p>
+        </details>
+        <details>
+          <summary>需要什么 Mac 和系统？</summary>
+          <p>macOS 14 或更高版本，Apple Silicon Mac。有刘海的 MacBook 体验最佳；外接显示器上会以浮动面板呈现。</p>
+        </details>
+        <details>
+          <summary>为什么有时看不到任务进度？</summary>
+          <p>进度来自 Claude Code 的 TodoWrite、TaskCreate、TaskUpdate 工具。纯对话、没有任务清单的会话只显示当前动作，不会出现 x/y 进度条。</p>
+        </details>
+        <details>
+          <summary>和 Boring Notch 是什么关系？</summary>
+          <p>NotchMate 是 Boring Notch 与 Open Island 的合并版：保留前者的媒体、日历、Shelf 和 HUD，加入后者的 agent 会话与审批层。项目遵循 GPL-3.0。</p>
+        </details>
+        <details>
+          <summary>安装包安全吗？</summary>
+          <p>签名版使用 Developer ID 签名并已通过 Apple 公证，双击即可安装。也可以从源码自行构建，或使用未签名的社区构建。</p>
+        </details>
+        <details>
+          <summary>两个刘海应用可以一起装吗？</summary>
+          <p>不建议。两个刘海窗口会叠在同一块屏幕区域，也会争抢同一组 hooks。使用 NotchMate 前，请退出或卸载其它刘海应用。</p>
+        </details>
+        <details>
+          <summary>如何更新和退款？</summary>
+          <p>Pro 计划提供自动更新；社区版手动下载覆盖安装。Pro 支持 14 天无理由退款。</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- final cta -->
+  <section class="section">
+    <div class="wrap">
+      <div class="cta-band reveal">
+        <div class="kicker">Ready when you are</div>
+        <h2>把 AI 的进度，<br>放回视野边缘。</h2>
+        <p>下载 NotchMate，把今天第一次「切回终端看进度」省掉。</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="downloads/NotchMate-0.1.3-arm64.dmg" download>下载 macOS 版</a>
+          <a class="btn btn-ghost" href="#features">再看一遍功能</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="foot-top">
+      <div class="foot-brand"><span class="brand-mark"><i></i></span> NotchMate</div>
+      <div class="foot-links">
+        <a href="https://github.com/TheBoredTeam/boring.notch">Boring Notch</a>
+        <a href="https://github.com/Octane0411/open-vibe-island">Open Island</a>
+        <a href="#pricing">定价</a>
+        <a href="#faq">FAQ</a>
+      </div>
+    </div>
+    <div class="foot-note">
+      <span>NotchMate v0.1.3 · 2026-11-19 · macOS 14+ · Apple Silicon</span>
+      <span>Claude 是 Anthropic 的商标，本项目与 Anthropic 无隶属关系。</span>
+      <span>页面中的定价与自动更新为 Early Access 计划，正式发布前可能调整。</span>
+    </div>
+  </div>
+</footer>
+
+<script>
+  (function () {
+    var items = document.querySelectorAll('.reveal');
+    if (!('IntersectionObserver' in window)) {
+      items.forEach(function (el) { el.classList.add('in'); });
+      return;
+    }
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('in');
+          io.unobserve(entry.target);
+        }
+      });
+    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+    items.forEach(function (el) { io.observe(el); });
+  })();
+</script>
+</body>
+</html>
