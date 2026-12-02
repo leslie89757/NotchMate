@@ -68,6 +68,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var isScreenLocked: Bool = false
     private var windowScreenDidChangeObserver: Any?
     private var dragDetectors: [String: DragDetector] = [:] // UUID -> DragDetector
+    private var pendingScreenSelection: ((NSScreen) -> Void)?
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         return false
@@ -503,19 +504,30 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         KeyboardShortcuts.onKeyDown(for: .captureScreenshot) {
             Task { @MainActor in
-                CaptureManager.shared.captureFullScreen()
+                self.presentScreenPicker(title: "选择截图屏幕") { screen in
+                    CaptureManager.shared.captureFullScreen(on: screen)
+                }
             }
         }
 
         KeyboardShortcuts.onKeyDown(for: .captureRegion) {
             Task { @MainActor in
-                CaptureManager.shared.captureRegion()
+                self.presentScreenPicker(title: "选择区域截图屏幕") { screen in
+                    CaptureManager.shared.captureRegion(on: screen)
+                }
             }
         }
 
         KeyboardShortcuts.onKeyDown(for: .captureRecording) {
             Task { @MainActor in
-                CaptureManager.shared.toggleRecording()
+                let manager = CaptureManager.shared
+                if manager.isRecording {
+                    manager.stopRecording()
+                } else {
+                    self.presentScreenPicker(title: "选择录屏屏幕") { screen in
+                        manager.startRecording(on: screen)
+                    }
+                }
             }
         }
 
@@ -662,6 +674,49 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             window?.orderOut(nil)
         } else {
             window?.orderFrontRegardless()
+        }
+    }
+
+    private func presentScreenPicker(
+        title: String,
+        completion: @escaping (NSScreen) -> Void
+    ) {
+        let screens = NSScreen.screens
+        guard screens.count > 1 else {
+            if let screen = screens.first {
+                completion(screen)
+            }
+            return
+        }
+
+        pendingScreenSelection = completion
+        let menu = NSMenu(title: title)
+        let header = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        header.isEnabled = false
+        menu.addItem(header)
+        menu.addItem(.separator())
+
+        for screen in screens {
+            let size = "\(Int(screen.frame.width))×\(Int(screen.frame.height))"
+            let item = NSMenuItem(
+                title: "\(screen.localizedName)  ·  \(size)",
+                action: #selector(selectScreenMenuItem(_:)),
+                keyEquivalent: ""
+            )
+            item.target = self
+            item.representedObject = screen
+            menu.addItem(item)
+        }
+
+        menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+    }
+
+    @objc private func selectScreenMenuItem(_ sender: NSMenuItem) {
+        guard let screen = sender.representedObject as? NSScreen else { return }
+        let completion = pendingScreenSelection
+        pendingScreenSelection = nil
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+            completion?(screen)
         }
     }
 

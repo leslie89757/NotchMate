@@ -130,9 +130,12 @@ final class CaptureManager: NSObject, ObservableObject {
     // MARK: - Screenshots
 
     func captureFullScreen() {
+        captureFullScreen(on: targetScreen)
+    }
+
+    func captureFullScreen(on screen: NSScreen) {
         guard ensurePermission(), !isCapturing else { return }
         isCapturing = true
-        let screen = targetScreen
 
         Task {
             defer { isCapturing = false }
@@ -146,9 +149,12 @@ final class CaptureManager: NSObject, ObservableObject {
     }
 
     func captureRegion() {
+        captureRegion(on: targetScreen)
+    }
+
+    func captureRegion(on screen: NSScreen) {
         guard ensurePermission(), !isCapturing else { return }
         isCapturing = true
-        let screen = targetScreen
 
         Task {
             do {
@@ -261,7 +267,11 @@ final class CaptureManager: NSObject, ObservableObject {
     }
 
     func startRecording() {
-        beginRecording(screen: targetScreen, region: nil)
+        startRecording(on: targetScreen)
+    }
+
+    func startRecording(on screen: NSScreen) {
+        beginRecording(screen: screen, region: nil)
     }
 
     func startRegionRecording() {
