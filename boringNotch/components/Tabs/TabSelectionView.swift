@@ -18,6 +18,7 @@ let tabs = [
     TabModel(label: "Home", icon: "house.fill", view: .home),
     TabModel(label: "Shelf", icon: "tray.fill", view: .shelf),
     TabModel(label: "Agents", icon: "sparkles", view: .agents),
+    TabModel(label: "Capture", icon: "camera.viewfinder", view: .capture),
     TabModel(label: "System", icon: "speedometer", view: .system),
     TabModel(label: "Focus", icon: "timer", view: .focus)
 ]

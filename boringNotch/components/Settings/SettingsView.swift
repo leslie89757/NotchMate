@@ -1792,6 +1792,19 @@ struct Shortcuts: View {
             Section {
                 KeyboardShortcuts.Recorder("Toggle Notch Open:", name: .toggleNotchOpen)
             }
+            Section {
+                KeyboardShortcuts.Recorder("Screenshot (full screen):", name: .captureScreenshot)
+                KeyboardShortcuts.Recorder("Screenshot (region):", name: .captureRegion)
+                KeyboardShortcuts.Recorder("Start / stop recording:", name: .captureRecording)
+                KeyboardShortcuts.Recorder("Stop recording:", name: .stopRecording)
+            } header: {
+                Text("Capture")
+            } footer: {
+                Text("Screenshots are saved to ~/Pictures/NotchMate; recordings are saved to ~/Movies/NotchMate.")
+                    .multilineTextAlignment(.trailing)
+                    .foregroundStyle(.secondary)
+                    .font(.caption)
+            }
         }
         .accentColor(.effectiveAccent)
         .navigationTitle("Shortcuts")

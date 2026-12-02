@@ -1,0 +1,526 @@
+import AppKit
+import Combine
+import Foundation
+import UniformTypeIdentifiers
+import Vision
+
+@MainActor
+final class CaptureManager: NSObject, ObservableObject {
+    static let shared = CaptureManager()
+
+    @Published private(set) var items: [CaptureItem] = []
+    @Published private(set) var isRecording = false
+    @Published private(set) var recordingElapsed: TimeInterval = 0
+    @Published private(set) var hasScreenPermission = CGPreflightScreenCaptureAccess()
+    @Published private(set) var isCapturing = false
+    @Published var lastError: String?
+
+    private let fileManager = FileManager.default
+    private var regionWindow: RegionSelectionWindow?
+    private var recordingSession: (any CaptureRecordingSession)?
+    private var recordingStart: Date?
+    private var recordingTimer: Timer?
+    private var recordingPixelSize = CGSize.zero
+    private var recordingOutputURL: URL?
+    private var activationObserver: NSObjectProtocol?
+
+    private override init() {
+        super.init()
+        createDirectories()
+        loadHistory()
+        activationObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didBecomeActiveNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.refreshPermission()
+            }
+        }
+    }
+
+    deinit {
+        if let activationObserver {
+            NotificationCenter.default.removeObserver(activationObserver)
+        }
+    }
+
+    // MARK: - Directories
+
+    private var screenshotsDirectory: URL {
+        fileManager.urls(for: .picturesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("NotchMate", isDirectory: true)
+    }
+
+    private var recordingsDirectory: URL {
+        fileManager.urls(for: .moviesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("NotchMate", isDirectory: true)
+    }
+
+    private var supportDirectory: URL {
+        fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("NotchMate", isDirectory: true)
+    }
+
+    private var historyURL: URL {
+        supportDirectory.appendingPathComponent("captures.json")
+    }
+
+    private func createDirectories() {
+        for url in [screenshotsDirectory, recordingsDirectory, supportDirectory] {
+            try? fileManager.createDirectory(at: url, withIntermediateDirectories: true)
+        }
+    }
+
+    // MARK: - Permission
+
+    func refreshPermission() {
+        hasScreenPermission = CGPreflightScreenCaptureAccess()
+    }
+
+    func requestPermission() {
+        if CGPreflightScreenCaptureAccess() {
+            hasScreenPermission = true
+            return
+        }
+        hasScreenPermission = CGRequestScreenCaptureAccess()
+        if !hasScreenPermission {
+            openScreenRecordingSettings()
+        }
+    }
+
+    func openScreenRecordingSettings() {
+        guard let url = URL(
+            string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"
+        ) else { return }
+        NSWorkspace.shared.open(url)
+    }
+
+    @discardableResult
+    private func ensurePermission() -> Bool {
+        if CGPreflightScreenCaptureAccess() {
+            hasScreenPermission = true
+            return true
+        }
+        hasScreenPermission = CGRequestScreenCaptureAccess()
+        if !hasScreenPermission {
+            lastError = "需要屏幕录制权限，请在系统设置中允许 NotchMate"
+        }
+        return hasScreenPermission
+    }
+
+    // MARK: - Screenshots
+
+    func captureFullScreen() {
+        guard ensurePermission(), !isCapturing else { return }
+        isCapturing = true
+        let screen = screenWithMouse
+
+        Task {
+            defer { isCapturing = false }
+            do {
+                let frame = try await ScreenCaptureService.captureDisplay(screen)
+                await finishScreenshot(frame.image, namePrefix: "Screenshot")
+            } catch {
+                present(error)
+            }
+        }
+    }
+
+    func captureRegion() {
+        guard ensurePermission(), !isCapturing else { return }
+        isCapturing = true
+        let screen = screenWithMouse
+
+        Task {
+            do {
+                let frame = try await ScreenCaptureService.captureDisplay(screen)
+                isCapturing = false
+                presentRegionSelection(frame: frame)
+            } catch {
+                isCapturing = false
+                present(error)
+            }
+        }
+    }
+
+    func captureFrontmostWindow() {
+        guard ensurePermission(), !isCapturing else { return }
+        isCapturing = true
+
+        Task {
+            defer { isCapturing = false }
+            do {
+                let image = try await ScreenCaptureService.captureFrontmostWindow()
+                await finishScreenshot(image, namePrefix: "Window")
+            } catch {
+                present(error)
+            }
+        }
+    }
+
+    private func presentRegionSelection(frame: CapturedFrame) {
+        let window = RegionSelectionWindow(
+            screen: frame.screen,
+            image: frame.image
+        ) { [weak self] selection in
+            guard let self else { return }
+            self.closeRegionWindow()
+            let scale = frame.scale
+            let pixelRect = CGRect(
+                x: selection.minX * scale,
+                y: selection.minY * scale,
+                width: selection.width * scale,
+                height: selection.height * scale
+            ).integral
+            guard let image = frame.image.cropping(to: pixelRect) else {
+                self.lastError = "区域裁剪失败"
+                return
+            }
+            Task {
+                await self.finishScreenshot(image, namePrefix: "Region")
+            }
+        } onCancel: { [weak self] in
+            self?.closeRegionWindow()
+        }
+
+        regionWindow = window
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    private func closeRegionWindow() {
+        regionWindow?.orderOut(nil)
+        regionWindow?.close()
+        regionWindow = nil
+    }
+
+    private func finishScreenshot(_ image: CGImage, namePrefix: String) async {
+        do {
+            let url = uniqueURL(in: screenshotsDirectory, prefix: namePrefix, ext: "png")
+            try writePNG(image, to: url)
+
+            let item = CaptureItem(
+                id: UUID(),
+                url: url,
+                kind: .screenshot,
+                createdAt: Date(),
+                pixelWidth: image.width,
+                pixelHeight: image.height,
+                duration: nil,
+                ocrText: nil
+            )
+            items.insert(item, at: 0)
+            saveHistory()
+
+            let pasteboardImage = NSImage(
+                cgImage: image,
+                size: NSSize(width: image.width, height: image.height)
+            )
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.writeObjects([pasteboardImage])
+            NSSound(named: NSSound.Name("Glass"))?.play()
+            lastError = nil
+
+            if let text = await CaptureOCR.recognizeText(in: image),
+               let index = items.firstIndex(where: { $0.id == item.id }) {
+                items[index].ocrText = text
+                saveHistory()
+            }
+        } catch {
+            present(error)
+        }
+    }
+
+    // MARK: - Recording
+
+    func toggleRecording() {
+        if isRecording {
+            stopRecording()
+        } else {
+            startRecording()
+        }
+    }
+
+    func startRecording() {
+        beginRecording(screen: screenWithMouse, region: nil)
+    }
+
+    func startRegionRecording() {
+        guard #available(macOS 15.0, *) else {
+            lastError = "录屏需要 macOS 15 或更高版本"
+            return
+        }
+        guard ensurePermission(), !isRecording, !isCapturing else { return }
+        isCapturing = true
+        let screen = screenWithMouse
+
+        Task {
+            do {
+                let frame = try await ScreenCaptureService.captureDisplay(screen)
+                isCapturing = false
+                presentRegionRecordingSelection(frame: frame)
+            } catch {
+                isCapturing = false
+                present(error)
+            }
+        }
+    }
+
+    private func presentRegionRecordingSelection(frame: CapturedFrame) {
+        let window = RegionSelectionWindow(
+            screen: frame.screen,
+            image: frame.image
+        ) { [weak self] selection in
+            guard let self else { return }
+            self.closeRegionWindow()
+            self.beginRecording(screen: frame.screen, region: selection)
+        } onCancel: { [weak self] in
+            self?.closeRegionWindow()
+        }
+
+        regionWindow = window
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    private func beginRecording(screen: NSScreen, region: CGRect?) {
+        guard #available(macOS 15.0, *) else {
+            lastError = "录屏需要 macOS 15 或更高版本"
+            return
+        }
+        guard ensurePermission(), !isRecording, !isCapturing else { return }
+
+        let scale = screen.backingScaleFactor
+        let rect = region ?? CGRect(origin: .zero, size: screen.frame.size)
+        recordingPixelSize = CGSize(
+            width: rect.width * scale,
+            height: rect.height * scale
+        )
+        let url = uniqueURL(in: recordingsDirectory, prefix: "Recording", ext: "mp4")
+        recordingOutputURL = url
+        isCapturing = true
+
+        let manager = self
+        Task {
+            do {
+                let session = try await ScreenCaptureService.startRecording(
+                    screen: screen,
+                    region: region,
+                    outputURL: url,
+                    onFinish: { url in
+                        Task { @MainActor in
+                            manager.finishRecording(url: url)
+                        }
+                    },
+                    onError: { error in
+                        Task { @MainActor in
+                            manager.failRecording(error)
+                        }
+                    }
+                )
+                recordingSession = session
+                recordingStart = Date()
+                recordingElapsed = 0
+                isRecording = true
+                isCapturing = false
+                startRecordingTimer()
+                lastError = nil
+            } catch {
+                isCapturing = false
+                present(error)
+            }
+        }
+    }
+
+    func stopRecording() {
+        guard let session = recordingSession else { return }
+        isRecording = false
+        stopRecordingTimer()
+
+        Task {
+            await session.stop()
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            await MainActor.run {
+                guard self.recordingSession != nil, let url = self.recordingOutputURL else { return }
+                self.finishRecording(url: url)
+            }
+        }
+    }
+
+    private func finishRecording(url: URL) {
+        guard recordingSession != nil else { return }
+        recordingSession = nil
+        isRecording = false
+        stopRecordingTimer()
+
+        guard fileManager.fileExists(atPath: url.path),
+              let attributes = try? fileManager.attributesOfItem(atPath: url.path),
+              (attributes[.size] as? NSNumber)?.intValue ?? 0 > 0 else {
+            lastError = "录屏文件写入失败"
+            return
+        }
+
+        let item = CaptureItem(
+            id: UUID(),
+            url: url,
+            kind: .recording,
+            createdAt: Date(),
+            pixelWidth: Int(recordingPixelSize.width),
+            pixelHeight: Int(recordingPixelSize.height),
+            duration: recordingElapsed,
+            ocrText: nil
+        )
+        items.insert(item, at: 0)
+        saveHistory()
+        lastError = nil
+    }
+
+    private func failRecording(_ error: Error) {
+        recordingSession = nil
+        isRecording = false
+        stopRecordingTimer()
+        present(error)
+    }
+
+    private func startRecordingTimer() {
+        stopRecordingTimer()
+        let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self, let start = self.recordingStart else { return }
+                self.recordingElapsed = Date().timeIntervalSince(start)
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        recordingTimer = timer
+    }
+
+    private func stopRecordingTimer() {
+        recordingTimer?.invalidate()
+        recordingTimer = nil
+    }
+
+    var formattedElapsed: String {
+        let total = Int(recordingElapsed)
+        return String(format: "%02d:%02d", total / 60, total % 60)
+    }
+
+    // MARK: - History
+
+    func delete(_ item: CaptureItem) {
+        try? fileManager.removeItem(at: item.url)
+        items.removeAll { $0.id == item.id }
+        saveHistory()
+    }
+
+    func reveal(_ item: CaptureItem) {
+        NSWorkspace.shared.activateFileViewerSelecting([item.url])
+    }
+
+    func open(_ item: CaptureItem) {
+        NSWorkspace.shared.open(item.url)
+    }
+
+    func copy(_ item: CaptureItem) {
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        if item.kind == .screenshot, let image = NSImage(contentsOf: item.url) {
+            pasteboard.writeObjects([image])
+        } else {
+            pasteboard.writeObjects([item.url as NSURL])
+        }
+    }
+
+    func copyText(_ item: CaptureItem) {
+        guard let text = item.ocrText, !text.isEmpty else { return }
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        pasteboard.setString(text, forType: .string)
+    }
+
+    var recordingCount: Int {
+        items.filter { $0.kind == .recording }.count
+    }
+
+    private func loadHistory() {
+        guard let data = try? Data(contentsOf: historyURL),
+              let decoded = try? JSONDecoder().decode([CaptureItem].self, from: data) else {
+            return
+        }
+        items = decoded
+            .filter { fileManager.fileExists(atPath: $0.url.path) }
+            .sorted { $0.createdAt > $1.createdAt }
+    }
+
+    private func saveHistory() {
+        items.sort { $0.createdAt > $1.createdAt }
+        guard let data = try? JSONEncoder().encode(items) else { return }
+        try? data.write(to: historyURL, options: .atomic)
+    }
+
+    // MARK: - Helpers
+
+    private var screenWithMouse: NSScreen {
+        NSScreen.screenWithMouse ?? NSScreen.main ?? NSScreen.screens[0]
+    }
+
+    private func present(_ error: Error) {
+        lastError = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+    }
+
+    private func uniqueURL(in directory: URL, prefix: String, ext: String) -> URL {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd HH.mm.ss"
+        let base = "\(prefix) \(formatter.string(from: Date()))"
+        var url = directory.appendingPathComponent("\(base).\(ext)")
+        var counter = 2
+        while fileManager.fileExists(atPath: url.path) {
+            url = directory.appendingPathComponent("\(base) (\(counter)).\(ext)")
+            counter += 1
+        }
+        return url
+    }
+
+    private func writePNG(_ image: CGImage, to url: URL) throws {
+        guard let destination = CGImageDestinationCreateWithURL(
+            url as CFURL,
+            UTType.png.identifier as CFString,
+            1,
+            nil
+        ) else {
+            throw ScreenCaptureError.captureFailed("无法创建图片文件")
+        }
+        CGImageDestinationAddImage(destination, image, nil)
+        guard CGImageDestinationFinalize(destination) else {
+            throw ScreenCaptureError.captureFailed("图片写入失败")
+        }
+    }
+}
+
+private enum CaptureOCR {
+    static func recognizeText(in image: CGImage) async -> String? {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .userInitiated).async {
+                let request = VNRecognizeTextRequest()
+                request.recognitionLevel = .accurate
+                request.usesLanguageCorrection = true
+                request.recognitionLanguages = ["zh-Hans", "en-US"]
+
+                let handler = VNImageRequestHandler(cgImage: image, options: [:])
+                do {
+                    try handler.perform([request])
+                    let lines = (request.results ?? []).compactMap {
+                        $0.topCandidates(1).first?.string
+                    }
+                    let text = lines
+                        .joined(separator: "\n")
+                        .trimmingCharacters(in: .whitespacesAndNewlines)
+                    continuation.resume(returning: text.isEmpty ? nil : text)
+                } catch {
+                    continuation.resume(returning: nil)
+                }
+            }
+        }
+    }
+}

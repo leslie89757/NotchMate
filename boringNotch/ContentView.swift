@@ -33,6 +33,7 @@ struct ContentView: View {
     @ObservedObject var brightnessManager = BrightnessManager.shared
     @ObservedObject var volumeManager = VolumeManager.shared
     @ObservedObject var agentModel = AgentSessionsModel.shared
+    @ObservedObject var captureManager = CaptureManager.shared
     @State private var hoverTask: Task<Void, Never>?
     @State private var isHovering: Bool = false
     @State private var anyDropDebounceTask: Task<Void, Never>?
@@ -330,6 +331,9 @@ struct ContentView: View {
                       } else if coordinator.sneakPeek.show && Defaults[.inlineHUD] && (coordinator.sneakPeek.type != .music) && (coordinator.sneakPeek.type != .battery) && vm.notchState == .closed {
                           InlineHUD(type: $coordinator.sneakPeek.type, value: $coordinator.sneakPeek.value, icon: $coordinator.sneakPeek.icon, hoverAnimation: $isHovering, gestureProgress: $gestureProgress)
                               .transition(.opacity)
+                      } else if vm.notchState == .closed && captureManager.isRecording {
+                          RecordingLiveActivity()
+                              .frame(alignment: .center)
                       } else if vm.notchState == .closed && agentModel.runningCount > 0 && !vm.hideOnClosed {
                           AgentLiveActivity()
                               .frame(alignment: .center)
@@ -407,6 +411,8 @@ struct ContentView: View {
                         ShelfView()
                     case .agents:
                         AgentsView()
+                    case .capture:
+                        CaptureView()
                     case .system:
                         SystemStatsView()
                     case .focus:

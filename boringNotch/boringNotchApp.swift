@@ -468,6 +468,30 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
 
+        KeyboardShortcuts.onKeyDown(for: .captureScreenshot) {
+            Task { @MainActor in
+                CaptureManager.shared.captureFullScreen()
+            }
+        }
+
+        KeyboardShortcuts.onKeyDown(for: .captureRegion) {
+            Task { @MainActor in
+                CaptureManager.shared.captureRegion()
+            }
+        }
+
+        KeyboardShortcuts.onKeyDown(for: .captureRecording) {
+            Task { @MainActor in
+                CaptureManager.shared.toggleRecording()
+            }
+        }
+
+        KeyboardShortcuts.onKeyDown(for: .stopRecording) {
+            Task { @MainActor in
+                CaptureManager.shared.stopRecording()
+            }
+        }
+
         if !Defaults[.showOnAllDisplays] {
             let viewModel = self.vm
             let window = createBoringNotchWindow(
