@@ -2,9 +2,14 @@ import AppKit
 import AudioToolbox
 import AVFoundation
 import Combine
+import Defaults
 import Foundation
 import UniformTypeIdentifiers
 import Vision
+
+extension Defaults.Keys {
+    static let captureDisplayTarget = Key<String>("captureDisplayTarget", default: "auto")
+}
 
 @MainActor
 final class CaptureManager: NSObject, ObservableObject {
@@ -127,7 +132,7 @@ final class CaptureManager: NSObject, ObservableObject {
     func captureFullScreen() {
         guard ensurePermission(), !isCapturing else { return }
         isCapturing = true
-        let screen = screenWithMouse
+        let screen = targetScreen
 
         Task {
             defer { isCapturing = false }
@@ -143,7 +148,7 @@ final class CaptureManager: NSObject, ObservableObject {
     func captureRegion() {
         guard ensurePermission(), !isCapturing else { return }
         isCapturing = true
-        let screen = screenWithMouse
+        let screen = targetScreen
 
         Task {
             do {
@@ -256,7 +261,7 @@ final class CaptureManager: NSObject, ObservableObject {
     }
 
     func startRecording() {
-        beginRecording(screen: screenWithMouse, region: nil)
+        beginRecording(screen: targetScreen, region: nil)
     }
 
     func startRegionRecording() {
@@ -269,7 +274,7 @@ final class CaptureManager: NSObject, ObservableObject {
             return
         }
         isCapturing = true
-        let screen = screenWithMouse
+        let screen = targetScreen
         Task {
             do {
                 let frame = try await ScreenCaptureService.captureDisplay(screen)
@@ -652,6 +657,61 @@ final class CaptureManager: NSObject, ObservableObject {
 
     private var screenWithMouse: NSScreen {
         NSScreen.screenWithMouse ?? NSScreen.main ?? NSScreen.screens[0]
+    }
+
+    private var targetScreen: NSScreen {
+        let target = Defaults[.captureDisplayTarget]
+        if target == "mouse" {
+            return screenWithMouse
+        }
+        if target != "auto",
+           let screen = NSScreen.screens.first(where: { $0.displayUUID == target }) {
+            return screen
+        }
+        if target == "auto", let screen = screenForFrontmostWindow() {
+            return screen
+        }
+        return screenWithMouse
+    }
+
+    private func screenForFrontmostWindow() -> NSScreen? {
+        let ourPID = ProcessInfo.processInfo.processIdentifier
+        guard let windows = CGWindowListCopyWindowInfo(
+            [.optionOnScreenOnly, .excludeDesktopElements],
+            kCGNullWindowID
+        ) as? [[String: Any]] else {
+            return nil
+        }
+
+        let primaryHeight = NSScreen.screens.first(where: { $0.frame.origin == .zero })?.frame.height
+            ?? NSScreen.main?.frame.height
+            ?? 0
+
+        for info in windows {
+            let layer = (info[kCGWindowLayer as String] as? NSNumber)?.intValue ?? -1
+            let owner = (info[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value ?? 0
+            let alpha = (info[kCGWindowAlpha as String] as? NSNumber)?.doubleValue ?? 0
+            guard layer == 0, owner != ourPID, alpha > 0.05 else { continue }
+            guard let bounds = info[kCGWindowBounds as String] as? NSDictionary,
+                  let rect = CGRect(dictionaryRepresentation: bounds as CFDictionary),
+                  rect.width >= 120, rect.height >= 80 else {
+                continue
+            }
+
+            let center = CGPoint(x: rect.midX, y: rect.midY)
+            for screen in NSScreen.screens {
+                let cgFrame = CGRect(
+                    x: screen.frame.origin.x,
+                    y: primaryHeight - screen.frame.maxY,
+                    width: screen.frame.width,
+                    height: screen.frame.height
+                )
+                if cgFrame.contains(center) {
+                    return screen
+                }
+            }
+        }
+        return nil
     }
 
     private func present(_ error: Error) {

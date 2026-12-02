@@ -1,4 +1,5 @@
 import AppKit
+import Defaults
 import SwiftUI
 
 struct CaptureView: View {
@@ -48,20 +49,13 @@ struct CaptureView: View {
                 }
 
                 Spacer(minLength: 2)
+            }
 
+            HStack(spacing: 5) {
+                CaptureDisplayMenu()
+                Spacer(minLength: 2)
                 if !manager.items.isEmpty {
-                    HStack(spacing: 3) {
-                        Image(systemName: "magnifyingglass")
-                            .font(.system(size: 9))
-                            .foregroundStyle(.gray)
-                        TextField("搜文字", text: $searchText)
-                            .textFieldStyle(.plain)
-                            .font(.system(size: 10))
-                            .frame(width: 76)
-                    }
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 3)
-                    .background(Capsule().fill(.white.opacity(0.07)))
+                    searchField
                 }
             }
 
@@ -89,6 +83,21 @@ struct CaptureView: View {
         }
         .padding(.horizontal, 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    private var searchField: some View {
+        HStack(spacing: 3) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 9))
+                .foregroundStyle(.gray)
+            TextField("搜文字", text: $searchText)
+                .textFieldStyle(.plain)
+                .font(.system(size: 10))
+                .frame(width: 76)
+        }
+        .padding(.horizontal, 7)
+        .padding(.vertical, 3)
+        .background(Capsule().fill(.white.opacity(0.07)))
     }
 
     private var content: some View {
@@ -207,6 +216,49 @@ private struct CaptureActionButton: View {
             .background(Capsule().fill(.white.opacity(0.08)))
         }
         .buttonStyle(.plain)
+    }
+}
+
+private struct CaptureDisplayMenu: View {
+    @Default(.captureDisplayTarget) private var target: String
+
+    private var label: String {
+        if target == "auto" { return "前台窗口" }
+        if target == "mouse" { return "跟随鼠标" }
+        if let screen = NSScreen.screens.first(where: { $0.displayUUID == target }) {
+            return screen.localizedName
+        }
+        return "屏幕"
+    }
+
+    var body: some View {
+        Menu {
+            Button("前台窗口") { target = "auto" }
+            Button("跟随鼠标") { target = "mouse" }
+            Divider()
+            ForEach(Array(NSScreen.screens.enumerated()), id: \.offset) { _, screen in
+                Button(screen.localizedName) {
+                    if let uuid = screen.displayUUID {
+                        target = uuid
+                    }
+                }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "display")
+                    .font(.system(size: 9))
+                Text(label)
+                    .font(.system(size: 9))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(.gray)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 3)
+            .background(Capsule().fill(.white.opacity(0.06)))
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
     }
 }
 
