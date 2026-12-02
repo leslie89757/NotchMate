@@ -490,6 +490,17 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             )
         }
 
+        let oldRegionShortcut = KeyboardShortcuts.Shortcut(
+            .g,
+            modifiers: [.control, .option, .command]
+        )
+        if KeyboardShortcuts.getShortcut(for: .captureRegion) == oldRegionShortcut {
+            KeyboardShortcuts.setShortcut(
+                KeyboardShortcuts.Shortcut(.equal, modifiers: [.option, .command]),
+                for: .captureRegion
+            )
+        }
+
         KeyboardShortcuts.onKeyDown(for: .captureScreenshot) {
             Task { @MainActor in
                 CaptureManager.shared.captureFullScreen()
