@@ -479,6 +479,17 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             )
         }
 
+        let oldScreenshotShortcut = KeyboardShortcuts.Shortcut(
+            .s,
+            modifiers: [.control, .option, .command]
+        )
+        if KeyboardShortcuts.getShortcut(for: .captureScreenshot) == oldScreenshotShortcut {
+            KeyboardShortcuts.setShortcut(
+                KeyboardShortcuts.Shortcut(.minus, modifiers: [.option, .command]),
+                for: .captureScreenshot
+            )
+        }
+
         KeyboardShortcuts.onKeyDown(for: .captureScreenshot) {
             Task { @MainActor in
                 CaptureManager.shared.captureFullScreen()
