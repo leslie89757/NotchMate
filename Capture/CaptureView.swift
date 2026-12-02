@@ -259,6 +259,12 @@ private struct CaptureCard: View {
                         Image(nsImage: image)
                             .resizable()
                             .scaledToFill()
+                    } else if item.kind == .recording,
+                              let thumbnailURL = item.thumbnailURL,
+                              let image = NSImage(contentsOf: thumbnailURL) {
+                        Image(nsImage: image)
+                            .resizable()
+                            .scaledToFill()
                     } else {
                         Image(systemName: item.kind == .audio ? "waveform" : "film")
                             .font(.system(size: 17))

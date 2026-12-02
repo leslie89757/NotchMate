@@ -36,6 +36,7 @@ final class CaptureManager: NSObject, ObservableObject {
         super.init()
         createDirectories()
         loadHistory()
+        Task { await backfillThumbnails() }
         activationObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didBecomeActiveNotification,
             object: nil,
@@ -74,8 +75,12 @@ final class CaptureManager: NSObject, ObservableObject {
         supportDirectory.appendingPathComponent("captures.json")
     }
 
+    private var thumbnailsDirectory: URL {
+        supportDirectory.appendingPathComponent("Thumbnails", isDirectory: true)
+    }
+
     private func createDirectories() {
-        for url in [screenshotsDirectory, recordingsDirectory, supportDirectory] {
+        for url in [screenshotsDirectory, recordingsDirectory, supportDirectory, thumbnailsDirectory] {
             try? fileManager.createDirectory(at: url, withIntermediateDirectories: true)
         }
     }
@@ -387,6 +392,46 @@ final class CaptureManager: NSObject, ObservableObject {
         items.insert(item, at: 0)
         saveHistory()
         lastError = nil
+
+        let itemID = item.id
+        Task {
+            guard let thumbnail = await makeVideoThumbnail(url: url, id: itemID) else { return }
+            if let index = items.firstIndex(where: { $0.id == itemID }) {
+                items[index].thumbnailURL = thumbnail
+                saveHistory()
+            }
+        }
+    }
+
+    private func backfillThumbnails() async {
+        let pending = items.filter { $0.kind == .recording && $0.thumbnailURL == nil }
+        for item in pending {
+            guard fileManager.fileExists(atPath: item.url.path) else { continue }
+            guard let thumbnail = await makeVideoThumbnail(url: item.url, id: item.id) else { continue }
+            if let index = items.firstIndex(where: { $0.id == item.id }) {
+                items[index].thumbnailURL = thumbnail
+                saveHistory()
+            }
+        }
+    }
+
+    private func makeVideoThumbnail(url: URL, id: UUID) async -> URL? {
+        let asset = AVURLAsset(url: url)
+        let generator = AVAssetImageGenerator(asset: asset)
+        generator.appliesPreferredTrackTransform = true
+        generator.maximumSize = CGSize(width: 360, height: 220)
+
+        do {
+            let result = try await generator.image(
+                at: CMTime(seconds: 0.1, preferredTimescale: 600)
+            )
+            let destination = thumbnailsDirectory
+                .appendingPathComponent("\(id.uuidString).png")
+            try writePNG(result.image, to: destination)
+            return destination
+        } catch {
+            return nil
+        }
     }
 
     private func failRecording(_ error: Error) {
@@ -550,6 +595,9 @@ final class CaptureManager: NSObject, ObservableObject {
     // MARK: - History
 
     func delete(_ item: CaptureItem) {
+        if let thumbnailURL = item.thumbnailURL {
+            try? fileManager.removeItem(at: thumbnailURL)
+        }
         try? fileManager.removeItem(at: item.url)
         items.removeAll { $0.id == item.id }
         saveHistory()

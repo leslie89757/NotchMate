@@ -15,6 +15,7 @@ struct CaptureItem: Identifiable, Codable, Equatable, Sendable {
     let pixelHeight: Int
     var duration: TimeInterval?
     var ocrText: String?
+    var thumbnailURL: URL? = nil
 
     var title: String {
         url.deletingPathExtension().lastPathComponent
