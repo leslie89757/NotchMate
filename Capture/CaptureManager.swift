@@ -1,4 +1,6 @@
 import AppKit
+import AudioToolbox
+import AVFoundation
 import Combine
 import Foundation
 import UniformTypeIdentifiers
@@ -11,6 +13,8 @@ final class CaptureManager: NSObject, ObservableObject {
     @Published private(set) var items: [CaptureItem] = []
     @Published private(set) var isRecording = false
     @Published private(set) var recordingElapsed: TimeInterval = 0
+    @Published private(set) var isAudioRecording = false
+    @Published private(set) var audioElapsed: TimeInterval = 0
     @Published private(set) var hasScreenPermission = CGPreflightScreenCaptureAccess()
     @Published private(set) var isCapturing = false
     @Published var lastError: String?
@@ -22,6 +26,10 @@ final class CaptureManager: NSObject, ObservableObject {
     private var recordingTimer: Timer?
     private var recordingPixelSize = CGSize.zero
     private var recordingOutputURL: URL?
+    private var audioRecorder: AVAudioRecorder?
+    private var audioTimer: Timer?
+    private var audioStart: Date?
+    private var audioOutputURL: URL?
     private var activationObserver: NSObjectProtocol?
 
     private override init() {
@@ -251,10 +259,12 @@ final class CaptureManager: NSObject, ObservableObject {
             lastError = "录屏需要 macOS 15 或更高版本"
             return
         }
-        guard ensurePermission(), !isRecording, !isCapturing else { return }
+        guard ensurePermission(), !isRecording, !isAudioRecording, !isCapturing else {
+            if isAudioRecording { lastError = "请先停止录音" }
+            return
+        }
         isCapturing = true
         let screen = screenWithMouse
-
         Task {
             do {
                 let frame = try await ScreenCaptureService.captureDisplay(screen)
@@ -289,7 +299,10 @@ final class CaptureManager: NSObject, ObservableObject {
             lastError = "录屏需要 macOS 15 或更高版本"
             return
         }
-        guard ensurePermission(), !isRecording, !isCapturing else { return }
+        guard ensurePermission(), !isRecording, !isAudioRecording, !isCapturing else {
+            if isAudioRecording { lastError = "请先停止录音" }
+            return
+        }
 
         let scale = screen.backingScaleFactor
         let rect = region ?? CGRect(origin: .zero, size: screen.frame.size)
@@ -405,6 +418,135 @@ final class CaptureManager: NSObject, ObservableObject {
         return String(format: "%02d:%02d", total / 60, total % 60)
     }
 
+    // MARK: - Audio recording
+
+    func toggleAudioRecording() {
+        if isAudioRecording {
+            stopAudioRecording()
+        } else {
+            startAudioRecording()
+        }
+    }
+
+    func startAudioRecording() {
+        guard !isAudioRecording, !isRecording else {
+            if isRecording { lastError = "请先停止录屏" }
+            return
+        }
+
+        Task {
+            guard await ensureMicrophonePermission() else { return }
+
+            let url = uniqueURL(in: recordingsDirectory, prefix: "Audio", ext: "m4a")
+            let settings: [String: Any] = [
+                AVFormatIDKey: Int(kAudioFormatMPEG4AAC),
+                AVSampleRateKey: 48_000,
+                AVNumberOfChannelsKey: 2,
+                AVEncoderAudioQualityKey: AVAudioQuality.high.rawValue
+            ]
+
+            do {
+                let recorder = try AVAudioRecorder(url: url, settings: settings)
+                recorder.prepareToRecord()
+                guard recorder.record() else {
+                    throw AudioCaptureError.startFailed
+                }
+                audioRecorder = recorder
+                audioOutputURL = url
+                audioStart = Date()
+                audioElapsed = 0
+                isAudioRecording = true
+                startAudioTimer()
+                lastError = nil
+            } catch {
+                present(error)
+            }
+        }
+    }
+
+    func stopAudioRecording() {
+        guard let recorder = audioRecorder else { return }
+        let duration = max(audioElapsed, recorder.currentTime)
+        recorder.stop()
+        audioRecorder = nil
+        isAudioRecording = false
+        stopAudioTimer()
+
+        guard let url = audioOutputURL else { return }
+        audioOutputURL = nil
+        guard fileManager.fileExists(atPath: url.path),
+              let attributes = try? fileManager.attributesOfItem(atPath: url.path),
+              (attributes[.size] as? NSNumber)?.intValue ?? 0 > 0 else {
+            lastError = "录音文件写入失败"
+            return
+        }
+
+        let item = CaptureItem(
+            id: UUID(),
+            url: url,
+            kind: .audio,
+            createdAt: Date(),
+            pixelWidth: 0,
+            pixelHeight: 0,
+            duration: duration,
+            ocrText: nil
+        )
+        items.insert(item, at: 0)
+        saveHistory()
+        lastError = nil
+    }
+
+    private func ensureMicrophonePermission() async -> Bool {
+        switch AVCaptureDevice.authorizationStatus(for: .audio) {
+        case .authorized:
+            return true
+        case .notDetermined:
+            let granted = await withCheckedContinuation { continuation in
+                AVCaptureDevice.requestAccess(for: .audio) { granted in
+                    continuation.resume(returning: granted)
+                }
+            }
+            if !granted {
+                lastError = "需要麦克风权限"
+                openMicrophoneSettings()
+            }
+            return granted
+        default:
+            lastError = "需要麦克风权限"
+            openMicrophoneSettings()
+            return false
+        }
+    }
+
+    func openMicrophoneSettings() {
+        guard let url = URL(
+            string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"
+        ) else { return }
+        NSWorkspace.shared.open(url)
+    }
+
+    private func startAudioTimer() {
+        stopAudioTimer()
+        let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self, let start = self.audioStart else { return }
+                self.audioElapsed = Date().timeIntervalSince(start)
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        audioTimer = timer
+    }
+
+    private func stopAudioTimer() {
+        audioTimer?.invalidate()
+        audioTimer = nil
+    }
+
+    var formattedAudioElapsed: String {
+        let total = Int(audioElapsed)
+        return String(format: "%02d:%02d", total / 60, total % 60)
+    }
+
     // MARK: - History
 
     func delete(_ item: CaptureItem) {
@@ -495,6 +637,14 @@ final class CaptureManager: NSObject, ObservableObject {
         guard CGImageDestinationFinalize(destination) else {
             throw ScreenCaptureError.captureFailed("图片写入失败")
         }
+    }
+}
+
+private enum AudioCaptureError: LocalizedError {
+    case startFailed
+
+    var errorDescription: String? {
+        "无法开始录音"
     }
 }
 

@@ -332,7 +332,10 @@ struct ContentView: View {
                           InlineHUD(type: $coordinator.sneakPeek.type, value: $coordinator.sneakPeek.value, icon: $coordinator.sneakPeek.icon, hoverAnimation: $isHovering, gestureProgress: $gestureProgress)
                               .transition(.opacity)
                       } else if vm.notchState == .closed && captureManager.isRecording {
-                          RecordingLiveActivity()
+                          RecordingLiveActivity(label: "录屏", elapsed: captureManager.formattedElapsed)
+                              .frame(alignment: .center)
+                      } else if vm.notchState == .closed && captureManager.isAudioRecording {
+                          RecordingLiveActivity(label: "录音", elapsed: captureManager.formattedAudioElapsed)
                               .frame(alignment: .center)
                       } else if vm.notchState == .closed && agentModel.runningCount > 0 && !vm.hideOnClosed {
                           AgentLiveActivity()

@@ -3,6 +3,7 @@ import Foundation
 enum CaptureKind: String, Codable, Sendable {
     case screenshot
     case recording
+    case audio
 }
 
 struct CaptureItem: Identifiable, Codable, Equatable, Sendable {

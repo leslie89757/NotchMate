@@ -30,11 +30,21 @@ struct CaptureView: View {
                 }
 
                 if manager.isRecording {
-                    CaptureActionButton(icon: "stop.fill", title: manager.formattedElapsed, tint: .red) {
+                    CaptureActionButton(icon: "stop.fill", title: manager.formattedElapsed, tint: .green) {
                         manager.stopRecording()
                     }
                 } else {
                     CaptureRecordMenu(manager: manager)
+                }
+
+                if manager.isAudioRecording {
+                    CaptureActionButton(icon: "stop.fill", title: manager.formattedAudioElapsed, tint: .green) {
+                        manager.stopAudioRecording()
+                    }
+                } else {
+                    CaptureActionButton(icon: "mic.fill", title: "录音") {
+                        manager.startAudioRecording()
+                    }
                 }
 
                 Spacer(minLength: 2)
@@ -61,6 +71,10 @@ struct CaptureView: View {
 
             if manager.isRecording {
                 recordingBar
+            }
+
+            if manager.isAudioRecording {
+                audioBar
             }
 
             if let error = manager.lastError {
@@ -127,11 +141,11 @@ struct CaptureView: View {
     private var recordingBar: some View {
         HStack(spacing: 6) {
             Circle()
-                .fill(.red)
+                .fill(.green)
                 .frame(width: 6, height: 6)
-            Text("录制中")
+            Text("录屏中")
                 .font(.system(size: 9, weight: .semibold))
-                .foregroundStyle(.red)
+                .foregroundStyle(.green)
             Text(manager.formattedElapsed)
                 .font(.system(size: 9, design: .monospaced))
                 .foregroundStyle(.white)
@@ -141,11 +155,35 @@ struct CaptureView: View {
             }
             .buttonStyle(.plain)
             .font(.system(size: 9, weight: .semibold))
-            .foregroundStyle(.red)
+            .foregroundStyle(.green)
         }
         .padding(.horizontal, 7)
         .padding(.vertical, 3)
-        .background(RoundedRectangle(cornerRadius: 6).fill(.red.opacity(0.10)))
+        .background(RoundedRectangle(cornerRadius: 6).fill(.green.opacity(0.10)))
+    }
+
+    private var audioBar: some View {
+        HStack(spacing: 6) {
+            Circle()
+                .fill(.green)
+                .frame(width: 6, height: 6)
+            Text("录音中")
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundStyle(.green)
+            Text(manager.formattedAudioElapsed)
+                .font(.system(size: 9, design: .monospaced))
+                .foregroundStyle(.white)
+            Spacer()
+            Button("停止") {
+                manager.stopAudioRecording()
+            }
+            .buttonStyle(.plain)
+            .font(.system(size: 9, weight: .semibold))
+            .foregroundStyle(.green)
+        }
+        .padding(.horizontal, 7)
+        .padding(.vertical, 3)
+        .background(RoundedRectangle(cornerRadius: 6).fill(.green.opacity(0.10)))
     }
 }
 
@@ -222,12 +260,12 @@ private struct CaptureCard: View {
                             .resizable()
                             .scaledToFill()
                     } else {
-                        Image(systemName: "film")
+                        Image(systemName: item.kind == .audio ? "waveform" : "film")
                             .font(.system(size: 17))
                             .foregroundStyle(.gray)
                     }
 
-                    if item.kind == .recording {
+                    if item.kind == .recording || item.kind == .audio {
                         Text(durationText)
                             .font(.system(size: 8, weight: .medium, design: .monospaced))
                             .foregroundStyle(.white)
@@ -241,7 +279,7 @@ private struct CaptureCard: View {
                 .clipShape(RoundedRectangle(cornerRadius: 7))
 
                 HStack(spacing: 3) {
-                    Image(systemName: item.kind == .screenshot ? "photo" : "video")
+                    Image(systemName: item.kind == .screenshot ? "photo" : (item.kind == .audio ? "waveform" : "video"))
                         .font(.system(size: 8))
                     Text(timeText)
                         .font(.system(size: 8.5))
@@ -264,6 +302,8 @@ private struct CaptureCard: View {
             Button("打开") { manager.open(item) }
             if item.kind == .screenshot {
                 Button("复制图片") { manager.copy(item) }
+            } else {
+                Button("复制文件") { manager.copy(item) }
             }
             if let text = item.ocrText, !text.isEmpty {
                 Button("复制文字") { manager.copyText(item) }
@@ -286,20 +326,21 @@ private struct CaptureCard: View {
 }
 
 struct RecordingLiveActivity: View {
-    @ObservedObject var manager = CaptureManager.shared
+    let label: String
+    let elapsed: String
 
     var body: some View {
         HStack(spacing: 5) {
             Circle()
-                .fill(.red)
+                .fill(.green)
                 .frame(width: 6, height: 6)
             Text("REC")
                 .font(.system(size: 9, weight: .bold))
-                .foregroundStyle(.red)
-            Text(manager.formattedElapsed)
+                .foregroundStyle(.green)
+            Text(elapsed)
                 .font(.system(size: 9, design: .monospaced))
                 .foregroundStyle(.white)
-            Text("屏幕录制")
+            Text(label)
                 .font(.system(size: 9))
                 .foregroundStyle(.gray)
         }

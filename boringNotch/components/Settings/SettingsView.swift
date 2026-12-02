@@ -1795,8 +1795,8 @@ struct Shortcuts: View {
             Section {
                 KeyboardShortcuts.Recorder("Screenshot (full screen):", name: .captureScreenshot)
                 KeyboardShortcuts.Recorder("Screenshot (region):", name: .captureRegion)
-                KeyboardShortcuts.Recorder("Start / stop recording:", name: .captureRecording)
-                KeyboardShortcuts.Recorder("Stop recording:", name: .stopRecording)
+                KeyboardShortcuts.Recorder("Start / stop screen recording:", name: .captureRecording)
+                KeyboardShortcuts.Recorder("Start / stop audio recording:", name: .captureAudio)
             } header: {
                 Text("Capture")
             } footer: {

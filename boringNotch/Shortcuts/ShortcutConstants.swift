@@ -17,6 +17,6 @@ extension KeyboardShortcuts.Name {
     static let toggleNotchOpen = Self("toggleNotchOpen", default: .init(.i, modifiers: [.command, .shift]))
     static let captureScreenshot = Self("captureScreenshot", default: .init(.s, modifiers: [.control, .option, .command]))
     static let captureRegion = Self("captureRegion", default: .init(.g, modifiers: [.control, .option, .command]))
-    static let captureRecording = Self("captureRecording", default: .init(.r, modifiers: [.control, .option, .command]))
-    static let stopRecording = Self("stopRecording", default: .init(.x, modifiers: [.control, .option, .command]))
+    static let captureRecording = Self("captureRecording", default: .init(.leftBracket, modifiers: [.option, .command]))
+    static let captureAudio = Self("captureAudio", default: .init(.rightBracket, modifiers: [.option, .command]))
 }

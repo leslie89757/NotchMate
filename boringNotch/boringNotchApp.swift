@@ -468,6 +468,17 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
 
+        let oldRecordingShortcut = KeyboardShortcuts.Shortcut(
+            .r,
+            modifiers: [.control, .option, .command]
+        )
+        if KeyboardShortcuts.getShortcut(for: .captureRecording) == oldRecordingShortcut {
+            KeyboardShortcuts.setShortcut(
+                KeyboardShortcuts.Shortcut(.leftBracket, modifiers: [.option, .command]),
+                for: .captureRecording
+            )
+        }
+
         KeyboardShortcuts.onKeyDown(for: .captureScreenshot) {
             Task { @MainActor in
                 CaptureManager.shared.captureFullScreen()
@@ -486,9 +497,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
 
-        KeyboardShortcuts.onKeyDown(for: .stopRecording) {
+        KeyboardShortcuts.onKeyDown(for: .captureAudio) {
             Task { @MainActor in
-                CaptureManager.shared.stopRecording()
+                CaptureManager.shared.toggleAudioRecording()
             }
         }
 
