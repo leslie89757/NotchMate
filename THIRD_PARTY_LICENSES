@@ -1,3 +1,9 @@
+NotchMate is a derivative work of:
+  - boring.notch (GPL-3.0), https://github.com/TheBoredTeam/boring.notch
+  - Open Island (GPL-3.0), https://github.com/Octane0411/open-vibe-island
+  - FusionNotch (GPL-3.0), https://github.com/bibistellar/FusionNotch
+The full GPL-3.0 text is in LICENSE. The components below carry their own licenses.
+
 -----------------------------------------------------------------------------
                         BSD 3-Clause License
         applies to:

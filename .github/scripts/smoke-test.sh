@@ -6,9 +6,9 @@
 # and then dies in dyld before main(). Only launching catches that.
 set -uo pipefail
 
-APP="${1:?usage: smoke-test.sh /path/to/FusionNotch.app}"
-BIN="$APP/Contents/MacOS/FusionNotch"
-LOG="$(mktemp -t fusionnotch-smoke)"
+APP="${1:?usage: smoke-test.sh /path/to/NotchMate.app}"
+BIN="$APP/Contents/MacOS/NotchMate"
+LOG="$(mktemp -t notchmate-smoke)"
 GRACE=10
 
 test -x "$BIN" || { echo "no executable at $BIN"; exit 1; }

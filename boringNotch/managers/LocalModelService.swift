@@ -3,7 +3,8 @@ import Foundation
 import LLM
 import SwiftUI
 
-/// Runs MiniCPM5-1B (bundled with the app) for clipboard actions.
+/// Runs MiniCPM5-1B for clipboard actions. The model is not committed to the
+/// repository; `scripts/fetch-model.sh` places it in Application Support.
 @MainActor
 final class LocalModelService: ObservableObject {
     static let shared = LocalModelService()
@@ -110,8 +111,11 @@ final class LocalModelService: ObservableObject {
 
     private func loadModel() async -> LLM? {
         if let bot { return bot }
-        guard let url = Bundle.main.url(forResource: "MiniCPM5-1B-Q4_K_M", withExtension: "gguf") else {
-            NSLog("[LocalModel] model file missing from bundle")
+        let bundled = Bundle.main.url(forResource: "MiniCPM5-1B-Q4_K_M", withExtension: "gguf")
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("NotchMate/Models/MiniCPM5-1B-Q4_K_M.gguf")
+        guard let url = bundled ?? (FileManager.default.fileExists(atPath: support.path) ? support : nil) else {
+            NSLog("[LocalModel] model file missing; run scripts/fetch-model.sh")
             return nil
         }
         let loaded: LLM? = await withCheckedContinuation { continuation in

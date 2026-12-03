@@ -910,7 +910,7 @@ struct About: View {
                 HStack(spacing: 30) {
                     Spacer(minLength: 0)
                     Button {
-                        if let url = URL(string: "https://github.com/bibistellar/FusionNotch") {
+                        if let url = URL(string: "https://github.com/leslie89757/NotchMate") {
                             NSWorkspace.shared.open(url)
                         }
                     } label: {

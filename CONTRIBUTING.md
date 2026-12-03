@@ -1,133 +1,70 @@
 # Contributing
 
-Thank you for taking the time to contribute! ❤️
+Thanks for taking the time to contribute. Bug reports, feature requests, documentation and
+code are all welcome.
 
-These guidelines help streamline the contribution process for everyone involved. By following them, you'll make it easier for maintainers to review your work and collaborate with you effectively.
+## Before you start
 
-You can contribute in many ways: writing code, improving documentation, reporting bugs, requesting features, or creating tutorials and blog posts. Every contribution, large or small, helps make Boring Notch better.
+- **Search existing issues** to avoid duplicates.
+- **Open an issue first** for large features or changes that touch the agent bridge, the Xcode
+  project, or the hook format.
+- **Keep upstream compatibility in mind.** Large parts of `boringNotch/` come from
+  [boring.notch](https://github.com/TheBoredTeam/boring.notch). Prefer small, isolatable seams
+  over rewriting upstream files, so future upstream changes stay mergeable.
 
-## Table of Contents
+## Setting up
 
-- [Localizations](#localizations)
-- [Contributing Code](#contributing-code)
-  - [Before You Start](#before-you-start)
-  - [Setting Up Your Environment](#setting-up-your-environment)
-  - [Making Changes](#making-changes)
-  - [Pull Requests](#pull-requests)
-<!-- - [Code Style Guidelines](#code-style-guidelines) -->
-- [Reporting Bugs](#reporting-bugs)
-- [Feature Requests](#feature-requests)
-- [Getting Help](#getting-help)
+Requirements: macOS 14+, a Mac with a notch, and Xcode 16 or newer.
 
-## Localizations
+```bash
+git clone https://github.com/<your-username>/NotchMate.git
+cd NotchMate
+git checkout -b feature/<short-name>
+```
 
-Please submit all translations to [Crowdin](https://crowdin.com/project/boring-notch). New strings added to the `dev` branch from code changes will sync automatically to Crowdin, and Crowdin will automatically open a new PR with translations to allow us to integrate them.
+Build:
 
-## Contributing Code
+```bash
+xcodebuild -project NotchMate.xcodeproj -scheme NotchMate \
+  -configuration Debug -destination 'platform=macOS' \
+  -derivedDataPath build -skipMacroValidation \
+  CODE_SIGN_IDENTITY="-" build
+```
 
-### Before You Start
+Run the app from `build/Build/Products/Debug/NotchMate.app`. The optional clipboard model is
+not required: `./scripts/fetch-model.sh` downloads it if you want to test the AI actions.
 
-- **Check existing issues**: Before creating a new issue or starting work, search existing issues to avoid duplicates.
-- **Discuss major changes**: For significant features or major changes, please open an issue first to discuss your approach with maintainers and the community.
-<!-- - **Review the code style**: Familiarize yourself with our code style guidelines below to ensure consistency. -->
+## Making changes
 
-> [!IMPORTANT]
-> All code contributions must be based on the `dev` branch, not `main`. Documentation changes should be based on `main` instead.
+- Follow the existing style. The project uses Swift 5 language mode with targeted concurrency.
+- Test the feature in the running app, not just the build. The notch panel and agent bridge
+  have failure modes a compiler cannot catch.
+- Keep commits focused. Explain the *why* in the message.
+- UI changes: include a screenshot or recording in the pull request.
 
-### Setting Up Your Environment
+## Pull requests
 
-1. **Fork the repository**: Click the "Fork" button at the top of the repository page to create your own copy.
+- Target `main`.
+- Describe what changed and why; link related issues.
+- Keep unrelated refactors out of a bug-fix PR.
+- Be responsive to review comments, and be patient — this is a small project.
 
-2. **Clone your fork**:
-   ```bash
-   git clone https://github.com/{your-username}/boring.notch.git
-   cd boring.notch
-   ```
-   Replace `{your-username}` with your GitHub username.
+## Reporting bugs
 
-3. **Switch to the `dev` branch**:
-   ```bash
-   git checkout dev
-   ```
-   All code contributions must be based on the `dev` branch, not `main`. Documentation changes should be based on `main` instead.
+Include:
 
-5. **Create a new feature branch**:
-   ```bash
-   git checkout -b feature/{your-feature-name}
-   ```
-   Replace `{your-feature-name}` with a descriptive name. Use lowercase letters, numbers, and hyphens only (e.g., `feature/add-dark-mode` or `fix/notification-crash`).
+- macOS version, Mac model and NotchMate version.
+- Steps to reproduce, expected vs. actual behaviour.
+- Screenshots or logs if applicable. Logs are prefixed `[NotchMate]` and `[LocalModel]`.
 
-### Making Changes
+Do not paste API keys, tokens, private transcripts or full `~/.claude/settings.json` files into
+an issue.
 
-1. **Make your changes**: Implement your feature or bug fix. Write clean, well-documented code <!-- following the project's style guidelines. -->
+## Security
 
-2. **Test your changes**: Ensure your changes work as expected and don't break existing functionality.
+Please do not open public issues for security problems; see [SECURITY.md](SECURITY.md).
 
-3. **Commit your changes**:
-   ```bash
-   git add .
-   git commit -m "Add descriptive commit message"
-   ```
-   Write clear, concise commit messages that explain what your changes do and why.
+## License
 
-4. **Keep your branch up to date**:
-   Regularly sync your branch with the latest changes from the `dev` branch to avoid conflicts.
-
-5. **Push to your fork**:
-   ```bash
-   git push origin feature/{your-feature-name}
-   ```
-
-### Pull Requests
-
-1. **Create a pull request**: Go to the original repository and click "New Pull Request." Select your feature branch and set the base branch to `dev`.
-
-2. **Write a detailed description**: Your PR should include:
-   - A clear title summarizing the changes
-   - A detailed description of what was changed and why
-   - Reference to any related issues (e.g., "Fixes #123" or "Relates to #456")
-   - Screenshots or screen recordings for UI changes
-
-3. **Respond to feedback**: Maintainers may request changes.
-
-4. **Be patient**: Reviews take time. Maintainers will get to your PR as soon as they can.
-
-<!-- ## Code Style Guidelines
-
-- Follow the existing code style and conventions used in the project
-- Write clear, self-documenting code with meaningful variable and function names
-- Add comments for complex logic or non-obvious implementations
-- Ensure your code is properly formatted before committing
-- Remove any debugging code, console logs, or commented-out code before submitting -->
-
-## Reporting Bugs
-
-When reporting bugs, please include:
-
-- A clear, descriptive title
-- Steps to reproduce the issue
-- Expected behavior vs. actual behavior
-- Screenshots or error messages if applicable
-- Your environment details (OS version, app version, etc.)
-
-## Feature Requests
-
-Feature requests are welcome! Please:
-
-- Check if the feature has already been requested
-- Clearly describe the feature and its use case
-- Explain why this feature would be valuable to users
-- Be open to discussion and alternative approaches
-
-## Getting Help
-
-If you need help or have questions:
-
-- Check the project documentation
-- Search existing issues for similar questions
-- Open a new issue with the "question" label
-- Join our [community Discord server](https://discord.com/servers/boring-notch-1269588937320566815)
-
----
-
-Thank you for contributing to Boring Notch! Your efforts help make this project better for everyone. 🎉
+By contributing, you agree that your contribution is licensed under the GPL-3.0, the same
+license as the rest of the project.

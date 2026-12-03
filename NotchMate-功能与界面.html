@@ -657,7 +657,7 @@
         <ol class="steps">
           <li><b>打开 DMG</b>：桌面的 <code>NotchMate-0.1.3-arm64-signed.dmg</code>。</li>
           <li><b>拖进 Applications</b>：把 NotchMate.app 拖到 Applications 文件夹。</li>
-          <li><b>首次启动</b>：应用会自动合并 agent hooks，并把原配置备份为 <code>.pre-fusionnotch.bak</code>。</li>
+          <li><b>首次启动</b>：应用会自动合并 agent hooks，并把原配置备份为 <code>.pre-notchmate.bak</code>。</li>
           <li><b>去设置</b>：在 Agents 页确认 Claude Code 的 hook 显示 Installed；需要的话打开 Launch at login。</li>
           <li><b>如果仍被拦截</b>：执行下方命令清除隔离标记。</li>
         </ol>
@@ -675,7 +675,7 @@
         <details>
           <summary>从源码重新构建</summary>
           <pre><code>cd ~/envSetting/notch-merge
-xcodebuild -project FusionNotch.xcodeproj -scheme FusionNotch \
+xcodebuild -project NotchMate.xcodeproj -scheme NotchMate \
   -configuration Release -destination 'platform=macOS' \
   -derivedDataPath .build-dd CODE_SIGN_IDENTITY="-" build</code></pre>
         </details>

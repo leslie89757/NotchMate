@@ -85,7 +85,7 @@ enum AgentHookTarget: String, CaseIterable, Identifiable {
 
     /// Keep one copy of the file as it was before we ever touched it.
     private static func backUpConfig(at url: URL) {
-        let backup = url.appendingPathExtension("pre-fusionnotch.bak")
+        let backup = url.appendingPathExtension("pre-notchmate.bak")
         guard FileManager.default.fileExists(atPath: url.path),
               !FileManager.default.fileExists(atPath: backup.path) else { return }
         try? FileManager.default.copyItem(at: url, to: backup)
