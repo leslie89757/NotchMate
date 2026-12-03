@@ -13,6 +13,8 @@ and [Open Island](https://github.com/Octane0411/open-vibe-island), built on the
 means two overlays fighting over the same strip of screen, so Open Island's agent
 tracking is folded into boring.notch as one more tab.
 
+Official website: **[mynotchs.com](https://www.mynotchs.com/)**
+
 ![NotchMate agents tab](website/assets/agents-2x.png)
 
 ## Features
@@ -159,6 +161,8 @@ NotchMate 把 MacBook 刘海变成一个常驻控制面板：媒体、日历、�
 它基于两个 GPL-3.0 项目 [boring.notch](https://github.com/TheBoredTeam/boring.notch) 和
 [Open Island](https://github.com/Octane0411/open-vibe-island)，并建立在
 [FusionNotch](https://github.com/bibistellar/FusionNotch) 的合并成果之上。
+
+官网：**[mynotchs.com](https://www.mynotchs.com/)**
 
 **Agents 标签页**
 
